@@ -1,0 +1,159 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: wordpress-content
+  namespace: {{ .Values.namespaces.store }}
+  annotations: {helm.sh/resource-policy: keep}
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: {{ .Values.storage.className | quote }}
+  resources:
+    requests: {storage: {{ .Values.storage.wordpress }}}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: store-proxy
+  namespace: {{ .Values.namespaces.store }}
+data:
+  nginx.conf: |
+    pid /tmp/nginx.pid;
+    events { worker_connections 256; }
+    http {
+      access_log /dev/stdout;
+      error_log /dev/stderr warn;
+      client_body_temp_path /tmp/client;
+      proxy_temp_path /tmp/proxy;
+      fastcgi_temp_path /tmp/fastcgi;
+      uwsgi_temp_path /tmp/uwsgi;
+      scgi_temp_path /tmp/scgi;
+      server {
+        listen 8443 ssl;
+        ssl_certificate /etc/tls/tls.crt;
+        ssl_certificate_key /etc/tls/tls.key;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        location = /health/live { return 200 "ok\n"; }
+        location / {
+          proxy_pass http://127.0.0.1:80;
+          proxy_set_header Host {{ .Values.ingress.storeHost }};
+          proxy_set_header Authorization $http_authorization;
+          proxy_set_header X-Forwarded-Proto https;
+          proxy_read_timeout 20s;
+        }
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wordpress
+  namespace: {{ .Values.namespaces.store }}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: wordpress}
+  template:
+    metadata:
+      labels: {app: wordpress, app.kubernetes.io/part-of: commerce-gateway}
+      annotations:
+        commerce/config-revision: {{ .Release.Revision | quote }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        # The official Apache image starts as root to initialise the PVC and
+        # bind port80, then serves PHP as www-data. This is a documented limit.
+        - name: wordpress
+          image: "{{ .Values.images.wordpress.repository }}:{{ .Values.images.wordpress.tag }}"
+          imagePullPolicy: {{ .Values.images.wordpress.pullPolicy }}
+          securityContext: {allowPrivilegeEscalation: false}
+          envFrom:
+            - secretRef: {name: {{ .Values.secrets.store }}}
+          env:
+            - {name: WORDPRESS_DB_HOST, value: mariadb:3306}
+            - {name: WORDPRESS_DB_NAME, value: wordpress}
+            - {name: WORDPRESS_DB_USER, value: wordpress}
+            - name: WORDPRESS_DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ .Values.secrets.mariadb }}, key: MARIADB_PASSWORD}}
+            - name: WORDPRESS_CONFIG_EXTRA
+              value: |
+                if (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https') { $_SERVER['HTTPS'] = 'on'; }
+                define('DISALLOW_FILE_EDIT', true);
+                define('WP_AUTO_UPDATE_CORE', false);
+          ports: [{name: http, containerPort: 80}]
+          readinessProbe: {httpGet: {path: /wp-login.php, port: http}, initialDelaySeconds: 15, periodSeconds: 10}
+          livenessProbe: {httpGet: {path: /wp-login.php, port: http}, initialDelaySeconds: 45, periodSeconds: 20}
+          startupProbe: {httpGet: {path: /wp-login.php, port: http}, failureThreshold: 60, periodSeconds: 5}
+          resources:
+            {{- toYaml .Values.wordpress.resources | nindent 12 }}
+          volumeMounts: [{name: content, mountPath: /var/www/html}]
+        - name: internal-tls
+          image: {{ .Values.images.nginx | quote }}
+          command: [nginx, -c, /etc/nginx-custom/nginx.conf, -g, "daemon off;"]
+          ports: [{name: private-tls, containerPort: 8443}]
+          securityContext: {runAsUser: 101, runAsNonRoot: true, allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          readinessProbe: {httpGet: {path: /health/live, port: private-tls, scheme: HTTPS}, periodSeconds: 5}
+          livenessProbe: {httpGet: {path: /health/live, port: private-tls, scheme: HTTPS}, periodSeconds: 15}
+          resources:
+            {{- toYaml .Values.wordpress.proxyResources | nindent 12 }}
+          volumeMounts:
+            - {name: proxy, mountPath: /etc/nginx-custom, readOnly: true}
+            - {name: tls, mountPath: /etc/tls, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: content, persistentVolumeClaim: {claimName: wordpress-content}}
+        - {name: proxy, configMap: {name: store-proxy}}
+        - {name: tls, secret: {secretName: {{ .Values.secrets.storeTls }}}}
+        - {name: tmp, emptyDir: {}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: wordpress
+  namespace: {{ .Values.namespaces.store }}
+spec:
+  selector: {app: wordpress}
+  ports:
+    - {name: http, port: 80, targetPort: http}
+    - {name: private-tls, port: 8443, targetPort: private-tls}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: store-bootstrap-{{ .Release.Revision }}
+  namespace: {{ .Values.namespaces.store }}
+  labels: {app: store-bootstrap}
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 600
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels: {app: store-bootstrap}
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: bootstrap
+          image: "{{ .Values.images.wordpress.repository }}:{{ .Values.images.wordpress.tag }}"
+          imagePullPolicy: {{ .Values.images.wordpress.pullPolicy }}
+          command: [bash, /opt/commerce/bootstrap.sh]
+          envFrom:
+            - secretRef: {name: {{ .Values.secrets.store }}}
+          env:
+            - {name: WORDPRESS_DB_HOST, value: mariadb:3306}
+            - {name: WORDPRESS_DB_NAME, value: wordpress}
+            - {name: WORDPRESS_DB_USER, value: wordpress}
+            - name: WORDPRESS_DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ .Values.secrets.mariadb }}, key: MARIADB_PASSWORD}}
+            - {name: STORE_URL, value: "{{ .Values.ingress.scheme }}://{{ .Values.ingress.storeHost }}{{ if .Values.ingress.publicPort }}:{{ .Values.ingress.publicPort }}{{ end }}"}
+          securityContext: {runAsUser: 33, runAsGroup: 33, runAsNonRoot: true, allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          readinessProbe: {exec: {command: [test, -f, /var/www/html/wp-config.php]}, periodSeconds: 5}
+          livenessProbe: {exec: {command: [php, -v]}, initialDelaySeconds: 30, periodSeconds: 30}
+          resources: {requests: {cpu: 100m, memory: 128Mi}, limits: {cpu: 500m, memory: 512Mi}}
+          volumeMounts: [{name: content, mountPath: /var/www/html}]
+      volumes: [{name: content, persistentVolumeClaim: {claimName: wordpress-content}}]

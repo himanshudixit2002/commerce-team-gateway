@@ -1,0 +1,25 @@
+{
+  "started_at": "2026-10-08T20:13:37.113595+00:00",
+  "ingress_host": "app.gateway.test:8080",
+  "checks": [
+    {
+      "name": "saved review, applied action and separate actors survived gateway restart",
+      "passed": true,
+      "review_id": "211af722-f661-4199-bdbb-efdd1fe041ec",
+      "order_id": 25
+    },
+    {
+      "name": "post-restart replay is inert and real store remains on hold",
+      "passed": true,
+      "review_id": "211af722-f661-4199-bdbb-efdd1fe041ec",
+      "order_id": 25
+    }
+  ],
+  "limitations": [
+    "No live LLM/provider claim",
+    "Guest Store API checkout is not a manual browser checkout"
+  ],
+  "scenario": "Real deterministic three-source order review; no LLM request; one new synthetic order held",
+  "passed": true,
+  "finished_at": "2026-10-08T20:13:37.805514+00:00"
+}

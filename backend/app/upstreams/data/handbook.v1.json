@@ -1,0 +1,52 @@
+{
+  "version": "2026-10-demo-v2",
+  "source": "Commerce Team Gateway demo merchant handbook",
+  "demo_data": true,
+  "policies": [
+    {
+      "id": "cod-review",
+      "title": "Administrator hold pending COD verification",
+      "tags": ["cod", "verification", "hold", "orders", "dispatch"],
+      "text": "For this demonstration merchant, an administrator may deliberately place a processing cash-on-delivery order on hold while payment acceptance, live stock and the delivery address await manual verification. Review evidence before approving this one status change. Demonstration fulfillment stock is not live store stock; an unknown fixture SKU is not proof of a live shortage. This action does not dispatch an order, collect payment or issue a refund. Changed, incomplete or unavailable evidence must be refreshed before approval.",
+      "requires_human_review": true,
+      "rule": {
+        "order_status": "processing",
+        "payment_method": "cod",
+        "target_status": "on-hold",
+        "requires_admin": true,
+        "requires_manual_verification": true,
+        "allows_dispatch": false,
+        "allows_refund": false,
+        "fixture_stock_is_live": false
+      }
+    },
+    {
+      "id": "dispatch",
+      "title": "Dispatch and payment checks",
+      "tags": ["dispatch", "fulfillment", "orders", "shipping", "payment", "cod"],
+      "text": "Review processing orders for dispatch. Cash-on-delivery orders may be dispatched after stock and address checks; other payment methods require payment confirmation. On-hold or pending orders need payment review. The fulfillment desk checks its own demonstration inventory; it never changes the order or reserves stock.",
+      "requires_human_review": true
+    },
+    {
+      "id": "cancellation",
+      "title": "Cancellation before dispatch",
+      "tags": ["cancel", "cancellation", "orders", "refund"],
+      "text": "An administrator may cancel an unshipped order after checking its payment and dispatch state. Contact the customer outside this demo when needed. Changing an order status does not issue a payment refund. Never cancel a completed order automatically.",
+      "requires_human_review": true
+    },
+    {
+      "id": "returns",
+      "title": "Demonstration returns policy",
+      "tags": ["returns", "return", "refund", "exchange"],
+      "text": "The demo merchant accepts unused items for review within 14 calendar days of delivery. Damaged goods require a support review. Any refund requires an administrator and the payment provider; the gateway status tool cannot refund money. This fixture is a project demonstration, not a legal or real merchant policy.",
+      "requires_human_review": true
+    },
+    {
+      "id": "data-minimization",
+      "title": "Customer data in team tools",
+      "tags": ["privacy", "customer", "data", "security", "orders"],
+      "text": "Team tools return order IDs, totals, statuses and line items. Billing addresses, emails, telephone numbers, order keys, customer notes and payment tokens are omitted. Use the authenticated WooCommerce administration screen for an authorized customer-service task that needs those details.",
+      "requires_human_review": false
+    }
+  ]
+}

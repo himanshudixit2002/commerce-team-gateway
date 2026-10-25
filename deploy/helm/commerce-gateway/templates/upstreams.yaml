@@ -1,0 +1,73 @@
+{{- range $kind := list "woo" "handbook" "fulfillment" }}
+{{- $ns := $.Values.namespaces.integrations }}
+{{- if eq $kind "woo" }}{{- $ns = $.Values.namespaces.store }}{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $kind }}-mcp
+  namespace: {{ $ns }}
+  labels:
+    {{- include "commerce.labels" $ | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: {{ $kind }}-mcp}
+  template:
+    metadata:
+      labels: {app: {{ $kind }}-mcp, app.kubernetes.io/part-of: commerce-gateway}
+      annotations:
+        commerce/config-revision: {{ $.Release.Revision | quote }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: mcp
+          image: "{{ $.Values.images.backend.repository }}:{{ $.Values.images.backend.tag }}"
+          imagePullPolicy: {{ $.Values.images.backend.pullPolicy }}
+          command: [uvicorn, app.upstreams.main:app, --host, "0.0.0.0", --port, "8000"]
+          securityContext:
+            {{- include "commerce.pythonSecurity" $ | nindent 12 }}
+          ports: [{name: http, containerPort: 8000}]
+          env:
+            - {name: UPSTREAM_KIND, value: {{ $kind | quote }}}
+            - {name: MCP_ALLOWED_HOSTS, value: "{{ $kind }}-mcp.{{ $ns }}.svc.cluster.local,{{ $kind }}-mcp.{{ $ns }}.svc.cluster.local:*"}
+            - name: MCP_UPSTREAM_TOKEN
+              valueFrom: {secretKeyRef: {name: {{ $.Values.secrets.upstream }}-{{ $kind }}, key: MCP_UPSTREAM_TOKEN}}
+            {{- if eq $kind "woo" }}
+            - {name: WOO_URL, value: "https://wordpress.{{ $.Values.namespaces.store }}.svc.cluster.local:8443"}
+            - {name: WOO_CA_FILE, value: /etc/store-tls/ca.crt}
+            - {name: STORE_TIMEZONE, value: Asia/Kolkata}
+            - name: WOO_CONSUMER_KEY
+              valueFrom: {secretKeyRef: {name: {{ $.Values.secrets.store }}, key: WOO_CONSUMER_KEY}}
+            - name: WOO_CONSUMER_SECRET
+              valueFrom: {secretKeyRef: {name: {{ $.Values.secrets.store }}, key: WOO_CONSUMER_SECRET}}
+            {{- end }}
+          {{- include "commerce.pythonProbes" $ | nindent 10 }}
+          resources:
+            {{- toYaml $.Values.upstreams.resources | nindent 12 }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            {{- if eq $kind "woo" }}
+            - {name: tls, mountPath: /etc/store-tls, readOnly: true}
+            {{- end }}
+      volumes:
+        - {name: tmp, emptyDir: {}}
+        {{- if eq $kind "woo" }}
+        - name: tls
+          secret:
+            secretName: {{ $.Values.secrets.storeTls }}
+            items: [{key: ca.crt, path: ca.crt}]
+        {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $kind }}-mcp
+  namespace: {{ $ns }}
+spec:
+  type: ClusterIP
+  selector: {app: {{ $kind }}-mcp}
+  ports: [{name: http, port: 8000, targetPort: http}]
+---
+{{- end }}

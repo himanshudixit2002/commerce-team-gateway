@@ -1,0 +1,74 @@
+{
+  "started_at": "2026-10-08T20:11:05.984644+00:00",
+  "ingress_host": "app.gateway.test:8080",
+  "checks": [
+    {
+      "name": "new synthetic COD order created through public customer checkout",
+      "passed": true,
+      "order_id": 25
+    },
+    {
+      "name": "member review joins three real MCP sources with member audit references",
+      "passed": true,
+      "review_id": "198508cb-9751-427e-916d-c77595df012a",
+      "order_id": 25,
+      "source_audit_ids": {
+        "woo": [
+          "09343b89-a993-49dc-8d8c-a1035c555c3a"
+        ],
+        "handbook": [
+          "54155174-1e2e-412b-b48a-d6d43eda4d58"
+        ],
+        "fulfillment": [
+          "05401330-96e2-48e3-bd44-58317ed47b15",
+          "2d8a57a4-ff6e-4e05-a66b-38380c086c6c",
+          "eb067b46-cf6b-4839-85a2-1c151b4e1223"
+        ]
+      }
+    },
+    {
+      "name": "role, stale-order, unavailable-source and expiry rehearsals make no MCP calls",
+      "passed": true
+    },
+    {
+      "name": "direct member approval denied without dispatching a Woo write",
+      "passed": true
+    },
+    {
+      "name": "members cannot read another owner review; administrator can inspect member evidence",
+      "passed": true
+    },
+    {
+      "name": "disabled required source blocks saved approval before any store write",
+      "passed": true,
+      "review_id": "211f12b9-2ec4-4bab-be03-8c26fee0c446"
+    },
+    {
+      "name": "restored sources produce fresh member evidence and explicit administrator hold",
+      "passed": true,
+      "review_id": "211af722-f661-4199-bdbb-efdd1fe041ec",
+      "order_id": 25,
+      "write_audit_id": "196fbf77-2e31-49d9-99cc-983a489795de"
+    },
+    {
+      "name": "applied acknowledgement replay returns the saved result without another write",
+      "passed": true
+    },
+    {
+      "name": "actual order change blocks an older proposal and preserves on-hold state",
+      "passed": true,
+      "review_id": "01e327d7-17d7-4abf-b6ce-b16ad7ed3963"
+    }
+  ],
+  "limitations": [
+    "No live LLM/provider claim",
+    "Guest Store API checkout is not a manual browser checkout"
+  ],
+  "scenario": "Real deterministic three-source order review; no LLM request; one new synthetic order held",
+  "synthetic_order_id": 25,
+  "review_id": "211af722-f661-4199-bdbb-efdd1fe041ec",
+  "action_id": "2257364c-ad3c-47b7-8ffc-86da7b5d3172",
+  "write_audit_id": "196fbf77-2e31-49d9-99cc-983a489795de",
+  "passed": true,
+  "finished_at": "2026-10-08T20:11:07.869444+00:00"
+}

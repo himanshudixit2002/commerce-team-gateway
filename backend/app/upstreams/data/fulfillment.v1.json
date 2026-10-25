@@ -1,0 +1,11 @@
+{
+  "version": "2026-10-demo-v1",
+  "source": "Commerce Team Gateway independent demo fulfillment desk",
+  "demo_data": true,
+  "inventory": [
+    {"sku": "CTG-MUG", "name": "Merchant Studio Mug", "available": 24, "location": "Shelf A1"},
+    {"sku": "CTG-NOTEBOOK", "name": "Merchant Studio Notebook", "available": 18, "location": "Shelf A2"},
+    {"sku": "CTG-TEE", "name": "Merchant Studio Tee", "available": 0, "location": "Shelf B1"}
+  ],
+  "dispatch_rule": "A processing order with all SKUs in sufficient demonstration stock can proceed to manual payment and address verification. Inventory is a versioned fixture, not the live WooCommerce stock. No inventory reservation or dispatch takes place."
+}

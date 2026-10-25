@@ -1,0 +1,151 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- range $name := .Values.namespaces }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: default-deny, namespace: {{ $name }}}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: dns-egress, namespace: {{ $name }}}
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+          podSelector: {matchLabels: {k8s-app: kube-dns}}
+      ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+---
+{{- end }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: gateway, namespace: {{ .Values.namespaces.app }}}
+spec:
+  podSelector: {matchLabels: {app: gateway}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ .Values.networkPolicy.ingressNamespace }}}}
+          podSelector:
+            matchLabels:
+              {{- toYaml .Values.networkPolicy.ingressPodLabels | nindent 14 }}
+        - podSelector: {matchLabels: {app: gateway}}
+      ports: [{port: 8000, protocol: TCP}]
+  egress:
+    - to: [{podSelector: {matchLabels: {app: postgres}}}]
+      ports: [{port: 5432, protocol: TCP}]
+    - to: [{podSelector: {matchLabels: {app: gateway}}}]
+      ports: [{port: 8000, protocol: TCP}]
+    {{- range .Values.networkPolicy.additionalUpstreamRules }}
+    - {{ toYaml . | nindent 6 }}
+    {{- end }}
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ .Values.namespaces.store }}}}
+          podSelector: {matchLabels: {app: woo-mcp}}
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ .Values.namespaces.integrations }}}}
+          podSelector: {matchExpressions: [{key: app, operator: In, values: [handbook-mcp, fulfillment-mcp]}]}
+        {{- range .Values.networkPolicy.additionalUpstreamPeers }}
+        - {{ toYaml . | nindent 10 }}
+        {{- end }}
+      ports: [{port: 8000, protocol: TCP}]
+    - to:
+        {{- range .Values.networkPolicy.apiCidrs }}
+        - ipBlock: {cidr: {{ . | quote }}}
+        {{- end }}
+      ports: [{port: 443, protocol: TCP}, {port: 6443, protocol: TCP}]
+    {{- if .Values.networkPolicy.llmHttpsEgress }}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 127.0.0.0/8]
+      ports: [{port: 443, protocol: TCP}]
+    {{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: dashboard, namespace: {{ .Values.namespaces.app }}}
+spec:
+  podSelector: {matchLabels: {app: dashboard}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ .Values.networkPolicy.ingressNamespace }}}}
+          podSelector:
+            matchLabels:
+              {{- toYaml .Values.networkPolicy.ingressPodLabels | nindent 14 }}
+      ports: [{port: 8080, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: postgres, namespace: {{ .Values.namespaces.app }}}
+spec:
+  podSelector: {matchLabels: {app: postgres}}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {app: gateway}}}]
+      ports: [{port: 5432, protocol: TCP}]
+---
+{{- range $kind := list "woo" "handbook" "fulfillment" }}
+{{- $ns := $.Values.namespaces.integrations }}
+{{- if eq $kind "woo" }}{{- $ns = $.Values.namespaces.store }}{{- end }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: {{ $kind }}-mcp, namespace: {{ $ns }}}
+spec:
+  podSelector: {matchLabels: {app: {{ $kind }}-mcp}}
+  policyTypes: [Ingress{{ if eq $kind "woo" }}, Egress{{ end }}]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ $.Values.namespaces.app }}}}
+          podSelector: {matchLabels: {app: gateway}}
+      ports: [{port: 8000, protocol: TCP}]
+  {{- if eq $kind "woo" }}
+  egress:
+    - to: [{podSelector: {matchLabels: {app: wordpress}}}]
+      ports: [{port: 8443, protocol: TCP}]
+  {{- end }}
+---
+{{- end }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: wordpress, namespace: {{ .Values.namespaces.store }}}
+spec:
+  podSelector: {matchLabels: {app: wordpress}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ .Values.networkPolicy.ingressNamespace }}}}
+          podSelector:
+            matchLabels:
+              {{- toYaml .Values.networkPolicy.ingressPodLabels | nindent 14 }}
+      ports: [{port: 80, protocol: TCP}]
+    - from: [{podSelector: {matchLabels: {app: woo-mcp}}}]
+      ports: [{port: 8443, protocol: TCP}]
+  egress:
+    - to: [{podSelector: {matchLabels: {app: mariadb}}}]
+      ports: [{port: 3306, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: store-bootstrap, namespace: {{ .Values.namespaces.store }}}
+spec:
+  podSelector: {matchLabels: {app: store-bootstrap}}
+  policyTypes: [Egress]
+  egress:
+    - to: [{podSelector: {matchLabels: {app: mariadb}}}]
+      ports: [{port: 3306, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: mariadb, namespace: {{ .Values.namespaces.store }}}
+spec:
+  podSelector: {matchLabels: {app: mariadb}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {matchExpressions: [{key: app, operator: In, values: [wordpress, store-bootstrap]}]}
+      ports: [{port: 3306, protocol: TCP}]
+{{- end }}

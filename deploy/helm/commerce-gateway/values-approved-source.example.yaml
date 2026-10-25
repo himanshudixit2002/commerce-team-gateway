@@ -1,0 +1,11 @@
+# Illustrative fourth endpoint only. Replace both the domain and TEST-NET IP;
+# deploy/protect the source separately and use a certificate trusted by the client.
+gateway:
+  extraAllowedUpstreamEndpoints:
+    - https://reporting.merchant.example:8443/tools/stream
+networkPolicy:
+  additionalUpstreamRules:
+    - to:
+        - ipBlock: {cidr: 198.51.100.20/32}
+      ports:
+        - {port: 8443, protocol: TCP}

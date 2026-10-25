@@ -1,0 +1,45 @@
+{
+  "started_at": "2026-10-08T17:20:07.217859+00:00",
+  "ingress_host": "app.gateway.test:8080",
+  "checks": [
+    {
+      "name": "three upstreams connected and discovered",
+      "passed": true,
+      "servers": [
+        {
+          "slug": "fulfillment",
+          "tool_count": 2
+        },
+        {
+          "slug": "handbook",
+          "tool_count": 2
+        },
+        {
+          "slug": "woo",
+          "tool_count": 5
+        }
+      ]
+    },
+    {
+      "name": "prior team member and durable audit records survived database pod replacement",
+      "passed": true,
+      "audit_records": 8
+    },
+    {
+      "name": "product and real COD order survived pod replacement",
+      "passed": true,
+      "product_id": 18,
+      "order_id": 19,
+      "protocol_version": "2026-07-28"
+    }
+  ],
+  "limitations": [
+    "No live LLM/provider claim",
+    "Guest Store API checkout is not a manual browser checkout"
+  ],
+  "product_id": 18,
+  "product_name": "Live Acceptance Mug 20261008171642674d",
+  "order_id": 19,
+  "passed": true,
+  "finished_at": "2026-10-08T17:20:07.533076+00:00"
+}

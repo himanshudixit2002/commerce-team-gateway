@@ -1,0 +1,50 @@
+# Optional API/fixture development only. Full acceptance is the Helm deployment.
+# Supply a private .env.dev file; no defaults are provided for secret values.
+services:
+  postgres:
+    image: postgres:16.15-bookworm
+    environment:
+      POSTGRES_USER: commerce
+      POSTGRES_DB: commerce
+      POSTGRES_PASSWORD: ${DEV_POSTGRES_PASSWORD:?Set DEV_POSTGRES_PASSWORD in your private environment}
+    volumes: [gateway-db:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U commerce -d commerce']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  gateway:
+    build: {context: ., dockerfile: backend/Dockerfile}
+    ports: ['127.0.0.1:8000:8000']
+    environment:
+      APP_DATABASE_URL: postgresql+asyncpg://commerce:${DEV_POSTGRES_PASSWORD:?Required}@postgres:5432/commerce
+      ADMIN_EMAIL: ${DEV_ADMIN_EMAIL:-admin@gateway.test}
+      ADMIN_PASSWORD: ${DEV_ADMIN_PASSWORD:?Set a private admin password}
+      API_KEY_PEPPER: ${DEV_API_KEY_PEPPER:?Set a random private pepper}
+      CREDENTIAL_STORE: file
+      CREDENTIAL_DIRECTORY: /var/lib/commerce/credentials
+      PUBLIC_ORIGIN: http://localhost:5173
+      GATEWAY_INTERNAL_URL: http://127.0.0.1:8000/mcp
+      ALLOWED_UPSTREAM_HOSTS: handbook-mcp,fulfillment-mcp
+      LLM_API_KEY: ${DEV_LLM_API_KEY:-}
+      LLM_MODEL: ${DEV_LLM_MODEL:-}
+    volumes: [gateway-credentials:/var/lib/commerce/credentials]
+    user: '0:0' # Dev file-backed volume initialization; Kubernetes uses Secrets.
+    depends_on: {postgres: {condition: service_healthy}}
+  handbook-mcp:
+    build: {context: ., dockerfile: backend/Dockerfile}
+    command: [uvicorn, app.upstreams.main:app, --host, '0.0.0.0', --port, '8000']
+    environment:
+      UPSTREAM_KIND: handbook
+      MCP_ALLOWED_HOSTS: handbook-mcp,handbook-mcp:*
+      MCP_UPSTREAM_TOKEN: ${DEV_HANDBOOK_TOKEN:?Set a 32-character private token}
+  fulfillment-mcp:
+    build: {context: ., dockerfile: backend/Dockerfile}
+    command: [uvicorn, app.upstreams.main:app, --host, '0.0.0.0', --port, '8000']
+    environment:
+      UPSTREAM_KIND: fulfillment
+      MCP_ALLOWED_HOSTS: fulfillment-mcp,fulfillment-mcp:*
+      MCP_UPSTREAM_TOKEN: ${DEV_FULFILLMENT_TOKEN:?Set a 32-character private token}
+volumes:
+  gateway-db: {}
+  gateway-credentials: {}

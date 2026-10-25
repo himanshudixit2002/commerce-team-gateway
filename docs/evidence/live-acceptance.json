@@ -1,0 +1,100 @@
+{
+  "started_at": "2026-10-08T20:09:47.417311+00:00",
+  "ingress_host": "app.gateway.test:8080",
+  "checks": [
+    {
+      "name": "three upstreams connected and discovered",
+      "passed": true,
+      "servers": [
+        {
+          "slug": "fulfillment",
+          "tool_count": 2
+        },
+        {
+          "slug": "handbook",
+          "tool_count": 2
+        },
+        {
+          "slug": "woo",
+          "tool_count": 5
+        }
+      ]
+    },
+    {
+      "name": "real invitation accepted and member issued own hashed key",
+      "passed": true,
+      "member_id": "fabc3234-0854-43e1-b478-6c64be8224ef"
+    },
+    {
+      "name": "modern MCP member listing and namespaced collisions",
+      "passed": true,
+      "protocol_version": "2026-07-28",
+      "tool_names": [
+        "fulfillment__check_fulfillment",
+        "fulfillment__search",
+        "handbook__get_policy",
+        "handbook__search",
+        "woo__get_order",
+        "woo__list_orders",
+        "woo__list_products"
+      ]
+    },
+    {
+      "name": "legacy MCP initialization/list/call",
+      "passed": true,
+      "protocol_version": "2025-11-25",
+      "audit_id": "a5adce41-47e6-4139-a3c0-41d806d98128"
+    },
+    {
+      "name": "admin created live WooCommerce product through gateway",
+      "passed": true,
+      "product_id": 23,
+      "audit_id": "3c08c6f0-17d3-4622-81fa-d58deabf4b25"
+    },
+    {
+      "name": "forged member write denied and audited",
+      "passed": true,
+      "audit_id": "403f4e32-7cc1-444c-b9ec-742743234c52"
+    },
+    {
+      "name": "real guest COD customer checkout through public Store API",
+      "passed": true,
+      "order_id": 24,
+      "order_status": "processing"
+    },
+    {
+      "name": "live orders to independent fulfillment to handbook policy chain",
+      "passed": true,
+      "order_id": 24,
+      "audit_ids": [
+        "8549ecc8-9fc3-4513-8e48-b4bb23be0376",
+        "f5b835ba-7f68-4f08-8f5b-d4067bc73ee1",
+        "164fb319-b6d8-4624-8382-1e9bf8b61993"
+      ],
+      "eligible_for_manual_review": false
+    },
+    {
+      "name": "disable removes fresh tools and rejects stale calls while another source works",
+      "passed": true,
+      "audit_id": "f65000e3-275e-42ef-9009-e0fc6ae5cd4a"
+    },
+    {
+      "name": "revoked member key rejected on next call with existing Client",
+      "passed": true
+    },
+    {
+      "name": "revoked-key tool request retains actor attribution in audit",
+      "passed": true,
+      "audit_id": "0b0dce8a-7da2-4038-ae2a-568a16b4a6de"
+    }
+  ],
+  "limitations": [
+    "No live LLM/provider claim",
+    "Guest Store API checkout is not a manual browser checkout"
+  ],
+  "product_id": 23,
+  "product_name": "Live Acceptance Mug 20261008200947315d",
+  "order_id": 24,
+  "finished_at": "2026-10-08T20:09:48.425268+00:00",
+  "passed": true
+}

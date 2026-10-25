@@ -1,0 +1,80 @@
+{{- range $name := list "postgres" "mariadb" }}
+{{- $ns := $.Values.namespaces.app }}
+{{- if eq $name "mariadb" }}{{- $ns = $.Values.namespaces.store }}{{- end }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ $ns }}
+spec:
+  clusterIP: None
+  selector: {app: {{ $name }}}
+  ports:
+    - name: database
+      port: {{ if eq $name "postgres" }}5432{{ else }}3306{{ end }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "commerce.labels" $ | nindent 4 }}
+spec:
+  serviceName: {{ $name }}
+  replicas: 1
+  selector:
+    matchLabels: {app: {{ $name }}}
+  template:
+    metadata:
+      labels: {app: {{ $name }}, app.kubernetes.io/part-of: commerce-gateway}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: database
+          image: {{ index $.Values.images $name | quote }}
+          securityContext:
+            allowPrivilegeEscalation: false
+          envFrom:
+            - secretRef: {name: {{ index $.Values.secrets $name }}}
+          {{- if eq $name "postgres" }}
+          env:
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          {{- end }}
+          ports:
+            - name: database
+              containerPort: {{ if eq $name "postgres" }}5432{{ else }}3306{{ end }}
+          readinessProbe:
+            exec:
+              command: {{ if eq $name "postgres" }}[sh, -c, 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"']{{ else }}[healthcheck.sh, --connect, --innodb_initialized]{{ end }}
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          livenessProbe:
+            exec:
+              command: {{ if eq $name "postgres" }}[sh, -c, 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"']{{ else }}[healthcheck.sh, --connect, --innodb_initialized]{{ end }}
+            initialDelaySeconds: 30
+            periodSeconds: 15
+          startupProbe:
+            exec:
+              command: {{ if eq $name "postgres" }}[sh, -c, 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"']{{ else }}[healthcheck.sh, --connect, --innodb_initialized]{{ end }}
+            failureThreshold: 60
+            periodSeconds: 5
+          resources:
+            {{- toYaml (index $.Values $name).resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: {{ if eq $name "postgres" }}/var/lib/postgresql/data{{ else }}/var/lib/mysql{{ end }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: {{ $.Values.storage.className | quote }}
+        resources:
+          requests:
+            storage: {{ index $.Values.storage $name }}
+---
+{{- end }}

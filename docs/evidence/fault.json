@@ -1,0 +1,53 @@
+{
+  "started_at": "2026-10-08T17:25:40.973888+00:00",
+  "ingress_host": "app.gateway.test:8080",
+  "checks": [
+    {
+      "name": "enabled handbook became Unreachable during coordinated outage",
+      "passed": true,
+      "source_enabled": true,
+      "source_status": "Unreachable"
+    },
+    {
+      "name": "enabled unavailable catalog remains listed without blocking discovery",
+      "passed": true
+    },
+    {
+      "name": "WooCommerce and fulfillment calls succeed during handbook outage",
+      "passed": true,
+      "audit_ids": [
+        "6442e27a-0736-435d-97d6-8e7d874c32d3",
+        "f5def0aa-2017-4094-91b6-3ae928273191"
+      ]
+    },
+    {
+      "name": "failed handbook call returns clear error and durable member audit",
+      "passed": true,
+      "audit_id": "127984a3-2882-493e-aa0e-b3935f2cc81a",
+      "outcome": "UPSTREAM_UNREACHABLE"
+    },
+    {
+      "name": "gateway API and application database remain available during upstream outage",
+      "passed": true
+    },
+    {
+      "name": "handbook restored Connected and real calls recovered",
+      "passed": true,
+      "audit_id": "4bdb50ec-2f14-4cb4-a528-10e9f92916cd",
+      "protocol_version": "2026-07-28"
+    },
+    {
+      "name": "known handbook pod replacement recovered with a real audited call",
+      "passed": true,
+      "audit_id": "bbdc158d-48d3-4201-b462-210b11ccb1b3",
+      "protocol_version": "2026-07-28"
+    }
+  ],
+  "limitations": [
+    "No live LLM/provider claim",
+    "Guest Store API checkout is not a manual browser checkout"
+  ],
+  "scenario": "Deployment-agent-coordinated review-cluster handbook outage; no LLM request",
+  "passed": true,
+  "finished_at": "2026-10-08T17:28:09.132533+00:00"
+}

@@ -1,0 +1,31 @@
+{
+  "started_at": "2026-10-08T18:58:00.490487+00:00",
+  "ingress_host": "app.gateway.test:8080",
+  "checks": [
+    {
+      "name": "fresh member evidence prepared before source outage",
+      "passed": true,
+      "review_id": "f82734e4-195c-4082-99a7-09ac898c7c6e",
+      "order_id": 20
+    },
+    {
+      "name": "enabled unavailable source blocks approval with attributed failure and no Woo write",
+      "passed": true,
+      "review_id": "f82734e4-195c-4082-99a7-09ac898c7c6e",
+      "failed_audit_id": "108d1627-efc1-4f46-ba2d-781b40d36cf9"
+    },
+    {
+      "name": "restored source recovers fresh evidence and original processing order",
+      "passed": true,
+      "review_id": "d4061ca7-2484-4692-bc3b-5e831eb7c381",
+      "order_id": 20
+    }
+  ],
+  "limitations": [
+    "No live LLM/provider claim",
+    "Guest Store API checkout is not a manual browser checkout"
+  ],
+  "scenario": "Enabled-but-unreachable source refuses review approval before Woo write; bounded restoration",
+  "passed": true,
+  "finished_at": "2026-10-08T18:58:13.210359+00:00"
+}

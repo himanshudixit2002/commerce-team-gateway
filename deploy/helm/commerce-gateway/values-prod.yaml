@@ -1,0 +1,21 @@
+# Replace example.invalid hosts, your-account repositories and TEST-NET IP
+# before deploying. These are valid syntax examples, not real endpoints.
+# Public TLS secrets must exist or be provisioned by your certificate manager.
+images:
+  backend: {repository: ghcr.io/your-account/commerce-backend, tag: "0.2.0"}
+  frontend: {repository: ghcr.io/your-account/commerce-dashboard, tag: "0.2.0"}
+  wordpress: {repository: ghcr.io/your-account/commerce-store, tag: "0.1.0"}
+ingress:
+  appHost: app.example.invalid
+  storeHost: store.example.invalid
+  scheme: https
+  tls: true
+gateway:
+  cookieSecure: true
+storage:
+  className: local-path
+  postgres: 10Gi
+  mariadb: 10Gi
+  wordpress: 10Gi
+networkPolicy:
+  apiCidrs: ["10.43.0.1/32", "198.51.100.10/32"]

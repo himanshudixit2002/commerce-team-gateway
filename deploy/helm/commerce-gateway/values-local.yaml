@@ -1,0 +1,10 @@
+# Same chart as production. Names resolve through the local hosts file.
+ingress:
+  appHost: app.gateway.test
+  storeHost: store.gateway.test
+  scheme: http
+  tls: false
+gateway:
+  cookieSecure: false
+storage:
+  className: local-path

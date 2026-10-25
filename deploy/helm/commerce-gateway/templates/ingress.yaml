@@ -1,0 +1,37 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: dashboard
+  namespace: {{ .Values.namespaces.app }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  {{- if .Values.ingress.tls }}
+  tls:
+    - hosts: [{{ .Values.ingress.appHost | quote }}]
+      secretName: {{ .Values.ingress.appTlsSecret }}
+  {{- end }}
+  rules:
+    - host: {{ .Values.ingress.appHost }}
+      http:
+        paths:
+          - {path: /api, pathType: Prefix, backend: {service: {name: gateway, port: {number: 8000}}}}
+          - {path: /mcp, pathType: Prefix, backend: {service: {name: gateway, port: {number: 8000}}}}
+          - {path: /, pathType: Prefix, backend: {service: {name: dashboard, port: {number: 8080}}}}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: store
+  namespace: {{ .Values.namespaces.store }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  {{- if .Values.ingress.tls }}
+  tls:
+    - hosts: [{{ .Values.ingress.storeHost | quote }}]
+      secretName: {{ .Values.ingress.storeTlsSecret }}
+  {{- end }}
+  rules:
+    - host: {{ .Values.ingress.storeHost }}
+      http:
+        paths:
+          - {path: /, pathType: Prefix, backend: {service: {name: wordpress, port: {number: 80}}}}

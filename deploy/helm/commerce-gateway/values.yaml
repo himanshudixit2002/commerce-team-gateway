@@ -1,0 +1,65 @@
+namespaces:
+  app: commerce-app
+  store: commerce-store
+  integrations: commerce-integrations
+  credentials: commerce-credentials
+images:
+  backend: {repository: commerce-backend, tag: "0.2.0", pullPolicy: IfNotPresent}
+  frontend: {repository: commerce-dashboard, tag: "0.2.0", pullPolicy: IfNotPresent}
+  wordpress: {repository: commerce-store, tag: "0.1.0", pullPolicy: IfNotPresent}
+  postgres: "postgres:16.15-bookworm"
+  mariadb: "mariadb:11.4.13"
+  nginx: "nginx:1.30.5-alpine"
+ingress:
+  className: traefik
+  appHost: app.gateway.test
+  storeHost: store.gateway.test
+  scheme: http
+  publicPort: ""
+  tls: false
+  appTlsSecret: gateway-public-tls
+  storeTlsSecret: store-public-tls
+storage:
+  className: local-path
+  postgres: 2Gi
+  mariadb: 2Gi
+  wordpress: 2Gi
+secrets:
+  gateway: gateway-config
+  postgres: postgres-auth
+  mariadb: mariadb-auth
+  store: store-config
+  upstream: upstream-auth
+  storeTls: store-internal-tls
+gateway:
+  replicas: 1
+  llmBaseUrl: https://api.openai.com/v1
+  llmModel: gpt-4.1-mini
+  cookieSecure: false
+  callTimeoutSeconds: 8
+  extraAllowedUpstreamHosts: []
+  # Complete URLs: exact scheme/host/port/path approval. Credentials stay in Secrets.
+  extraAllowedUpstreamEndpoints: []
+  resources: {requests: {cpu: 150m, memory: 256Mi}, limits: {cpu: "1", memory: 768Mi}}
+upstreams:
+  resources: {requests: {cpu: 75m, memory: 128Mi}, limits: {cpu: 500m, memory: 384Mi}}
+frontend:
+  resources: {requests: {cpu: 25m, memory: 32Mi}, limits: {cpu: 200m, memory: 96Mi}}
+wordpress:
+  resources: {requests: {cpu: 200m, memory: 256Mi}, limits: {cpu: "1", memory: 768Mi}}
+  proxyResources: {requests: {cpu: 25m, memory: 32Mi}, limits: {cpu: 200m, memory: 96Mi}}
+postgres:
+  resources: {requests: {cpu: 100m, memory: 128Mi}, limits: {cpu: 500m, memory: 384Mi}}
+mariadb:
+  resources: {requests: {cpu: 150m, memory: 256Mi}, limits: {cpu: 500m, memory: 512Mi}}
+networkPolicy:
+  enabled: true
+  ingressNamespace: kube-system
+  ingressPodLabels: {app.kubernetes.io/name: traefik}
+  # Kubernetes Service IP is DNATed differently by CNIs. Permit both the
+  # API service CIDR and actual control-plane endpoint. Set from your cluster.
+  apiCidrs: ["10.43.0.1/32", "172.18.0.0/16"]
+  llmHttpsEgress: true
+  additionalUpstreamPeers: []
+  # Optional separate {to: [NetworkPolicyPeer], ports: [NetworkPolicyPort]} rules.
+  additionalUpstreamRules: []

@@ -1,0 +1,67 @@
+{{- $endpoints := list (printf "http://woo-mcp.%s.svc.cluster.local:8000/mcp" .Values.namespaces.store) (printf "http://handbook-mcp.%s.svc.cluster.local:8000/mcp" .Values.namespaces.integrations) (printf "http://fulfillment-mcp.%s.svc.cluster.local:8000/mcp" .Values.namespaces.integrations) }}
+{{- range .Values.gateway.extraAllowedUpstreamHosts }}
+{{- $endpoints = append $endpoints (printf "http://%s:8000/mcp" .) }}
+{{- end }}
+{{- range .Values.gateway.extraAllowedUpstreamEndpoints }}
+{{- $endpoints = append $endpoints . }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+  namespace: {{ .Values.namespaces.app }}
+  labels:
+    {{- include "commerce.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.gateway.replicas }}
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: gateway}
+  template:
+    metadata:
+      labels: {app: gateway, app.kubernetes.io/part-of: commerce-gateway}
+      annotations:
+        commerce/config-revision: {{ .Release.Revision | quote }}
+    spec:
+      serviceAccountName: gateway
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: gateway
+          image: "{{ .Values.images.backend.repository }}:{{ .Values.images.backend.tag }}"
+          imagePullPolicy: {{ .Values.images.backend.pullPolicy }}
+          securityContext:
+            {{- include "commerce.pythonSecurity" . | nindent 12 }}
+          command: [uvicorn, app.main:app, --host, "0.0.0.0", --port, "8000", --no-access-log]
+          ports: [{name: http, containerPort: 8000}]
+          envFrom:
+            - secretRef: {name: {{ .Values.secrets.gateway }}}
+          env:
+            - {name: CREDENTIAL_STORE, value: kubernetes}
+            - {name: CREDENTIAL_NAMESPACE, value: {{ .Values.namespaces.credentials | quote }}}
+            - {name: GATEWAY_INTERNAL_URL, value: "http://gateway.{{ .Values.namespaces.app }}.svc.cluster.local:8000/mcp"}
+            - {name: PUBLIC_ORIGIN, value: "{{ .Values.ingress.scheme }}://{{ .Values.ingress.appHost }}{{ if .Values.ingress.publicPort }}:{{ .Values.ingress.publicPort }}{{ end }}"}
+            - {name: MCP_ALLOWED_HOSTS, value: "{{ .Values.ingress.appHost }},{{ .Values.ingress.appHost }}:*,gateway.{{ .Values.namespaces.app }}.svc.cluster.local,gateway.{{ .Values.namespaces.app }}.svc.cluster.local:*"}
+            - {name: ALLOWED_UPSTREAM_HOSTS, value: "woo-mcp.{{ .Values.namespaces.store }}.svc.cluster.local,handbook-mcp.{{ .Values.namespaces.integrations }}.svc.cluster.local,fulfillment-mcp.{{ .Values.namespaces.integrations }}.svc.cluster.local{{ range .Values.gateway.extraAllowedUpstreamHosts }},{{ . }}{{ end }}"}
+            - {name: ALLOWED_UPSTREAM_PORTS, value: "8000"}
+            - {name: ALLOWED_UPSTREAM_ENDPOINTS, value: {{ $endpoints | uniq | toJson | quote }}}
+            - name: DEFAULT_SERVERS
+              value: {{ list (dict "name" "WooCommerce" "slug" "woo" "url" (printf "http://woo-mcp.%s.svc.cluster.local:8000/mcp" .Values.namespaces.store) "secret_name" "woo" "member_allowed" true) (dict "name" "Operations handbook" "slug" "handbook" "url" (printf "http://handbook-mcp.%s.svc.cluster.local:8000/mcp" .Values.namespaces.integrations) "secret_name" "handbook" "member_allowed" true) (dict "name" "Fulfillment rules" "slug" "fulfillment" "url" (printf "http://fulfillment-mcp.%s.svc.cluster.local:8000/mcp" .Values.namespaces.integrations) "secret_name" "fulfillment" "member_allowed" true) | toJson | quote }}
+            - {name: LLM_BASE_URL, value: {{ .Values.gateway.llmBaseUrl | quote }}}
+            - {name: LLM_MODEL, value: {{ .Values.gateway.llmModel | quote }}}
+            - {name: COOKIE_SECURE, value: {{ .Values.gateway.cookieSecure | quote }}}
+            - {name: CALL_TIMEOUT, value: {{ .Values.gateway.callTimeoutSeconds | quote }}}
+          {{- include "commerce.pythonProbes" . | nindent 10 }}
+          resources:
+            {{- toYaml .Values.gateway.resources | nindent 12 }}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+      volumes: [{name: tmp, emptyDir: {}}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+  namespace: {{ .Values.namespaces.app }}
+spec:
+  selector: {app: gateway}
+  ports: [{name: http, port: 8000, targetPort: http}]

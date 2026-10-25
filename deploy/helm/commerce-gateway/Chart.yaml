@@ -1,0 +1,7 @@
+apiVersion: v2
+name: commerce-gateway
+description: One team, three private MCP sources, and a persistent WooCommerce store
+type: application
+version: 0.2.0
+appVersion: "0.2.0"
+kubeVersion: ">=1.29.0-0"

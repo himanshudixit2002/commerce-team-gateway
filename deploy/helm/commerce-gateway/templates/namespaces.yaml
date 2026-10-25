@@ -1,0 +1,12 @@
+{{- range $key, $name := .Values.namespaces }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ $name }}
+  annotations:
+    helm.sh/resource-policy: keep
+  labels:
+    {{- include "commerce.labels" $ | nindent 4 }}
+    pod-security.kubernetes.io/enforce: baseline
+---
+{{- end }}

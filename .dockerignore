@@ -1,0 +1,16 @@
+.git
+.venv
+.local
+.env*
+**/node_modules
+**/dist
+**/__pycache__
+.pytest_cache
+.ruff_cache
+**/*.tsbuildinfo
+**/*.log
+test-results
+playwright-report
+docs
+*.pem
+*.key
